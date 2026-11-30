@@ -1,3 +1,5 @@
+posted: https://www.threads.com/@aibbm.duncan/post/DgYm441E53-
+
 模型可以百家爭鳴，帳單和權限不行。
 
 我架了一個開源的 AI Gateway 實測：給行銷部一把只准用便宜模型、預算 0.001 美元的金鑰。叫高階模型被擋，預算也擋了，總帳卻還是超支 20%。

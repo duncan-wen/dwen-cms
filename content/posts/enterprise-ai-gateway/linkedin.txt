@@ -1,3 +1,5 @@
+posted: https://www.linkedin.com/feed/update/urn:li:share:7533314097052831745/
+
 模型可以百家爭鳴，帳單和權限不行。
 
 公司裡每個團隊各接各的模型、各拿一把金鑰，月底沒人說得清 AI 花了多少、誰能用哪個模型。AI Gateway 就是把計費和權限集中起來處理的那一個服務。
