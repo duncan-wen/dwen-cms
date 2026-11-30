@@ -263,6 +263,17 @@ for (const { name, caption, steps } of [
       "數字只是示意，不是實測。",
     ],
   },
+  {
+    name: "the gateway Animation",
+    caption:
+      "示意動畫：三個部門的每一次呼叫都經過 AI Gateway，一筆筆記到各自的帳上；沒被授權的模型、用完預算的 Agent，都在 Gateway 被擋下。",
+    steps: [
+      "行銷部、客服 Agent、工程師的每一次呼叫，都先經過 AI Gateway，再送到模型。",
+      "每一次呼叫都記到該部門的帳上。",
+      "行銷部想用沒被授權的高階模型，在 Gateway 被擋下。",
+      "客服 Agent 一直重複呼叫，把預算用完後，之後的呼叫全部被擋下，其他部門照常。",
+    ],
+  },
 ]) {
   test.describe(name, () => {
     const post = "/posts/animation-smoke-post";
