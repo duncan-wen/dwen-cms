@@ -1,0 +1,276 @@
+---
+title: 模型可以百家爭鳴，帳單和權限不行：談企業的 AI Gateway
+description: 公司裡每個團隊各接各的模型，月底沒人說得清錢花去哪、誰能用哪個模型。AI Gateway 把計費和權限集中到一個服務；我在自己電腦上架了一個開源的 LiteLLM 實測，它擋下了沒授權的模型，也擋下了用完預算的部門，最後卻還是超支了 20%。
+date: 2026-12-01
+tags: [architecture, llm, ai-agents]
+cover: cover.jpg
+promo:
+  template: contour
+  titleLines: [模型可以百家爭鳴，, 帳單和權限不行：, 談企業的 AI Gateway]
+  points: [每個部門各接各的模型，月底沒人說得清錢花去哪, 實測：越權的呼叫被擋下，預算卻還是超支 20%]
+---
+
+給「行銷部」一把只准用便宜模型、預算 0.001 美元的金鑰，然後故意亂用：叫高階模型，第一次就被擋；連續叫便宜模型，第 4 次被擋……可是算總帳時，這個部門花了 0.0011964 美元，比預算多出 20%。
+
+這是我在自己電腦上架起開源的 AI Gateway（AI 閘道）LiteLLM，跑出來的真實結果。它讓我把一件事想得更清楚：模型可以百家爭鳴，今天用 DeepSeek、明天換 Claude 都沒關係；但怎麼計費、誰能用哪個模型，不能讓每個團隊各自為政。AI Gateway 就是把這些集中起來處理的那一個服務。
+
+這篇從企業的角度，談三件事：為什麼需要它、它能提供什麼、最後能達到什麼目的。中間用 LiteLLM 實際跑一次，看它怎麼記帳、怎麼擋人，以及那 20% 是怎麼來的。
+
+## 百家爭鳴之後：各自為政的四個代價
+
+先從我自己說起。我寫的 AI agent 直接接 DeepSeek，讓爸媽用自己聲音唸繪本的說故事 App 接 OpenAI 和 ElevenLabs，每個專案各放一把金鑰，帳單各在各的後台看。一個人管三個專案還應付得來，但如果把場景換成一家公司呢？
+
+假設工程師用 Claude Code 寫程式，客服部門跑一個 AI Agent 回信，產品裡接了 DeepSeek 做聊天功能，行銷用另一家模型寫文案。每個團隊各自申請金鑰、各自付錢，很快就會遇到四個問題：
+
+1. **帳算不清。** 各家按 token 計價，價格、單位、帳單週期都不一樣。月底財務問「AI 花了多少、哪個部門花的」，沒有人答得出來。
+2. **權限沒人管。** 誰能用最貴的模型？實習生的測試程式能不能叫高階模型跑一整晚？沒有一個地方能設規則。
+3. **金鑰散落各地。** 寫在程式碼裡、貼在聊天群組裡、留在離職同事的電腦裡。要換掉一把外洩的金鑰，得先找出它被用在哪裡。
+4. **資料往外流。** 2023 年三星的工程師把內部原始碼貼進 ChatGPT 請它除錯，事後公司只能[暫時全面禁用生成式 AI](https://www.theregister.com/2023/05/02/samsung_generative_ai_ban/)。全面禁用解決了外流，也一起丟掉了 AI 帶來的效率。
+
+這四個問題有一個共同點：**呼叫模型的路有很多條，但沒有一條經過公司看得到的地方。**
+
+## AI Gateway 站在哪裡
+
+AI Gateway 的做法很直接：在公司內部所有會呼叫模型的程式，和外部的模型供應商之間，放一個服務，讓它成為**唯一的出口**。
+
+```mermaid
+flowchart TD
+  inside[員工工具與 AI Agent] --> gw[AI Gateway]
+  gw --> big[OpenAI]
+  gw --> other[其他家]
+```
+
+上面是公司內部所有會呼叫模型的東西，下面是外部的模型供應商，中間的 Gateway 負責管金鑰、查權限、記帳。真正的供應商金鑰只放在 Gateway 裡。員工和程式拿到的是 Gateway 發的金鑰，每一把都綁著一個人或一個部門。
+
+它實際部署在哪裡，常見的有兩種：
+
+- **自架**：架在公司自己的網路或雲端帳號裡，例如開源的 LiteLLM。資料不經過第三方，但要自己維護。
+- **雲端服務**：例如 Vercel AI Gateway、OpenRouter，或 Langfuse 的雲端版。不用維護主機，但請求會先經過那家服務。
+
+不管哪一種，對呼叫端來說都一樣：大多數 Gateway 都相容 OpenAI 的 API 格式，原本的程式**只要改網址和金鑰兩個設定**，就改走 Gateway。
+
+## 跟 AI Agent 的關係：每想一步，就過一次 Gateway
+
+AI Agent 是一個迴圈：大腦（模型）決定下一步，手腳（工具）去執行，結果交回大腦，再決定下一步。在[上一篇 Langfuse 入門](/posts/langfuse-python-quickstart)裡，只是問一句「東京和台北差幾小時」，agent 就呼叫了 2 次模型。
+
+Gateway 擋在「呼叫大腦」那條線上，所以 Agent 每想一步，就經過一次 Gateway：
+
+```mermaid
+flowchart TD
+  think[Agent 想下一步] --> gw{Gateway}
+  gw -->|查權限、記帳| model[模型回覆]
+  gw -->|預算用完| stop[擋下]
+  model --> tool[用工具做事]
+  tool -->|再想一步| think
+```
+
+這張圖帶出兩個重點：
+
+- **一個任務不是一次呼叫。** Agent 跑一個任務，可能呼叫模型十幾、二十次。如果它卡在迴圈裡出不來，沒有 Gateway 設上限，就會一直燒錢到有人發現為止。Agent 越多，Gateway 越重要。
+- **AI Gateway 管的是「呼叫大腦」，不是「動手腳」。** Agent 叫工具走的是另一條路，例如透過 MCP 接上公司的資料庫。這條路也需要管，所以像 LiteLLM 這類產品，已經在 AI Gateway 之外另外做了 [MCP Gateway](https://docs.litellm.ai/docs/mcp)。
+
+## 它提供什麼：一個入口，集中處理
+
+所有呼叫都經過同一個地方之後，前面四個代價就各有對應的解法：
+
+| 各自為政的問題 | Gateway 集中處理 |
+| --- | --- |
+| 帳算不清 | 每一次呼叫都記下用量和花費，按人、按部門、按專案加總 |
+| 權限沒人管 | 每把金鑰設定能用哪些模型、每月預算上限 |
+| 金鑰散落 | 供應商金鑰只放在 Gateway；員工的金鑰隨時可以停用，不必動到供應商那邊 |
+| 資料往外流 | 在 Gateway 檢查送出去的內容，攔截或遮蔽個資、密鑰（部分產品提供） |
+
+把它畫成動畫，大概是這樣：
+
+<GatewayAnimation />
+
+## 實測：用 LiteLLM 架一個，看它記帳、看它擋人
+
+市面上已經有很多現成的 Gateway，企業不需要自己寫。我挑開源、可以自架的 [LiteLLM](https://docs.litellm.ai/docs/proxy/docker_quick_start)，用 Docker 在自己電腦上起來，模型接 DeepSeek。LiteLLM 的金鑰和預算功能需要一個資料庫，所以一起起一個 PostgreSQL。
+
+### 管理者：決定有哪些模型、多少錢
+
+設定檔列出公司開放的模型。這裡開兩個：便宜的 `deepseek-flash`，和貴三到四倍的 `deepseek-pro`。價格照 [DeepSeek 官方價目表](https://api-docs.deepseek.com/quick_start/pricing) 的尖峰價填，單位是每個 token 幾美元：
+
+```yaml
+model_list:
+  - model_name: deepseek-flash
+    litellm_params:
+      model: deepseek/deepseek-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+      input_cost_per_token: 0.0000003
+      output_cost_per_token: 0.0000012
+  - model_name: deepseek-pro
+    litellm_params:
+      model: deepseek/deepseek-v4-pro
+      api_key: os.environ/DEEPSEEK_API_KEY
+      input_cost_per_token: 0.00000132
+      output_cost_per_token: 0.00000396
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+```
+
+注意 DeepSeek 的金鑰 `DEEPSEEK_API_KEY` 只出現在這裡，也就是只在 Gateway 的主機上。`LITELLM_MASTER_KEY` 是管理者自己的金鑰，用來發金鑰給別人。
+
+用 Docker Compose 把 Gateway 和資料庫一起起來：
+
+```yaml
+services:
+  gateway:
+    image: docker.litellm.ai/berriai/litellm:v1.111.1
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      DATABASE_URL: postgresql://litellm:litellm@db:5432/litellm
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: litellm
+      POSTGRES_DB: litellm
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm"]
+      interval: 5s
+      retries: 10
+```
+
+三個金鑰放在同一個資料夾的 `.env` 檔，`docker compose up -d` 之後，Gateway 就在本機的 4000 port 上等著。
+
+### 管理者：發一把部門金鑰
+
+給行銷部發一把金鑰：只准用 `deepseek-flash`，預算 0.001 美元。預算故意設得很小，幾次呼叫就會用完：
+
+```bash
+curl -s http://localhost:4000/key/generate \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"key_alias": "marketing", "models": ["deepseek-flash"], "max_budget": 0.001}'
+```
+
+回應裡有一把 `sk-` 開頭的新金鑰，交給行銷部。他們手上從頭到尾都不會有 DeepSeek 的金鑰。
+
+### 員工：只改兩行
+
+行銷部原本直連 DeepSeek 的程式，用的是 OpenAI 的 Python 套件。改走 Gateway，只動了網址和金鑰兩行。下面這支程式先試一次沒被授權的 `deepseek-pro`，再連續叫 8 次 `deepseek-flash`：
+
+```python
+import os
+
+from openai import OpenAI, APIStatusError
+
+# 原本直連 DeepSeek 的寫法，只改了這兩行：網址換成公司的 Gateway，金鑰換成部門的那把
+client = OpenAI(
+    base_url="http://localhost:4000",
+    api_key=os.environ["GATEWAY_KEY"],
+)
+
+
+def ask(model: str, prompt: str) -> None:
+    try:
+        raw = client.chat.completions.with_raw_response.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=400,
+        )
+    except APIStatusError as err:
+        print(f"[{model}] 被擋下：HTTP {err.status_code}")
+        print("  ", str(err.message))
+        return
+    reply = raw.parse()
+    cost = float(raw.headers.get("x-litellm-response-cost", 0))
+    print(f"[{model}] 用了 {reply.usage.total_tokens} tokens，花了 ${cost:.6f}")
+
+
+ask("deepseek-pro", "幫我想一句年終促銷標語")
+for _ in range(8):
+    ask("deepseek-flash", "幫我想一句年終促銷標語")
+```
+
+`x-litellm-response-cost` 是 Gateway 在每次回應裡附上的這一筆花費。跑起來是這樣（每次的 token 數和花費都會不一樣）：
+
+```text
+[deepseek-pro] 被擋下：HTTP 403
+   Error code: 403 - The requested model 'deepseek-pro' is not available for this API key, or the model name is invalid. Check the models available to you and try again.
+[deepseek-flash] 用了 239 tokens，花了 $0.000252
+[deepseek-flash] 用了 273 tokens，花了 $0.000293
+[deepseek-flash] 用了 172 tokens，花了 $0.000171
+[deepseek-flash] 被擋下：HTTP 422
+   Error code: 422 - Budget has been exceeded! Key=marketing (sk-...sFyg) Current cost: 0.001, Max budget: 0.001
+[deepseek-flash] 用了 430 tokens，花了 $0.000481
+[deepseek-flash] 被擋下：HTTP 422
+   Error code: 422 - Budget has been exceeded! Key=marketing (sk-...sFyg) Current cost: 0.001, Max budget: 0.001
+[deepseek-flash] 被擋下：HTTP 422
+   Error code: 422 - Budget has been exceeded! Key=marketing (sk-...sFyg) Current cost: 0.0011964, Max budget: 0.001
+[deepseek-flash] 被擋下：HTTP 422
+   Error code: 422 - Budget has been exceeded! Key=marketing (sk-...sFyg) Current cost: 0.0011964, Max budget: 0.001
+```
+
+權限那一關很乾脆：`deepseek-pro` 不在這把金鑰的名單上，請求連 DeepSeek 都沒碰到，就被 Gateway 用 403 退回。
+
+管理者這邊，不用跟行銷部要任何資料，直接問 Gateway 這把金鑰花了多少：
+
+```bash
+curl -s "http://localhost:4000/key/info?key=$GATEWAY_KEY" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" | jq '.info | {key_alias, spend, max_budget}'
+```
+
+```json
+{
+  "key_alias": "marketing",
+  "spend": 0.0011964,
+  "max_budget": 0.001
+}
+```
+
+### 那 20% 是怎麼來的
+
+仔細看輸出：第 4 次被擋，第 5 次卻放行了，花了 0.000481 美元，總帳停在 0.0011964 美元，超出預算 20%。
+
+我在全新的環境重跑了三次，每次都一樣：快到預算時先擋一次，下一次卻又放行，之後才全部擋下。三次的總帳分別是預算的 98%、118% 和 120%，有時剛好壓線，有時超出兩成。
+
+[LiteLLM 的文件](https://docs.litellm.ai/docs/proxy/users)說明了它擋預算的方式：每個請求送出去之前，它先用請求內容和模型價格**估計這次最多會花多少**，先預留起來，加上去會超過預算就擋下；回應回來之後，再換成實際的花費。問題在於「估計」：一次呼叫要花多少，要等模型回完話才知道，所以邊界附近一定有誤差。
+
+這給企業的啟示很實際：**Gateway 的預算是護欄，不是精準到每一分錢的水龍頭。** 設預算時要留餘裕，要嚴格守住的上限設得比真正的底線低一點，再搭配用量告警。另外，正式環境的 Gateway 通常不只一台，LiteLLM 的文件寫到，這時它靠 Redis 裡的計數器讓每一台共用同一本帳；這一塊要記得接好，不然 Gateway 自己又各算各的……那就回到各自為政了。
+
+## 能達到什麼目的：從「能用」到「管得住」
+
+把呼叫集中到一個地方，企業換到的不只是一張帳單：
+
+- **成本看得見，也分得清。** 每一筆都記在部門或專案名下，可以直接拿去做內部分攤，也能看出哪個 Agent 特別燒錢。
+- **規則有地方執行。** 誰能用哪個模型、每月多少預算，寫在 Gateway 上，而不是寫在一份沒人看的規範文件裡。
+- **稽核有憑有據。** 每一次呼叫都有紀錄，出事時查得到是誰、什麼時候、送了什麼出去。
+- **換模型不用改程式。** 模型名稱由 Gateway 對應到實際的供應商。下個月出了更好、更便宜的模型，在 Gateway 改一行設定，全公司就換過去，不會被單一廠商綁住。這也是為什麼模型可以百家爭鳴。
+- **用量數據幫你做決策。** 哪些團隊真的在用、用在什麼地方，數據會告訴你 AI 的錢花得值不值得。
+
+## 市面上的選擇怎麼挑
+
+同樣叫 AI Gateway，各家的重點不太一樣，先想清楚要解決哪個問題再挑：
+
+| 產品 | 部署方式 | 主打 |
+| --- | --- | --- |
+| [LiteLLM](https://docs.litellm.ai/docs/proxy/virtual_keys) | 開源，自架 | 部門金鑰、預算、記帳，接得上大多數模型供應商，另有 MCP Gateway |
+| [Langfuse AI Gateway](https://langfuse.com/docs/gateway/overview) | 雲端或自架，目前是測試版 | 治理與追蹤：每一次呼叫都變成完整紀錄，按人、按團隊看花費、設預算；目前只支援 OpenAI 和 Anthropic，供應商之間的備援還在規劃中 |
+| [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) | 雲端 | 集中金鑰、請求紀錄、花費追蹤與預算，供應商出問題時自動切換 |
+| [OpenRouter](https://openrouter.ai/docs/features/provider-routing) | 雲端 | 一個介面接上大量模型，自動挑供應商、失敗時備援；每把金鑰可以設花費上限 |
+
+粗略地說：重視資料不出公司、要自己掌控，看 LiteLLM 這類自架方案；已經在用 Langfuse 做監控，想把治理一起收進來，可以試它的 Gateway；主要想快速接上很多模型、要高可用，看 Vercel AI Gateway 或 OpenRouter。
+
+## 怎麼開始
+
+不必一次把所有功能都打開。我會建議照這個順序來：
+
+1. **先收金鑰。** 挑一個現成的 Gateway，把供應商金鑰收進去，各團隊改拿 Gateway 發的金鑰。呼叫端只改兩行。
+2. **再看帳。** 先只記帳不擋人，跑一個月，看清楚誰在用、用多少。
+3. **最後才設規則。** 有了數據，再決定模型白名單和預算，而且預算要留那 20% 的餘裕。
+
+模型會一直推陳出新，今天的最強明天就被超越，這是好事。企業要做的不是押寶哪一家，而是先蓋好那一個入口……讓模型盡情百家爭鳴，帳單和權限，都回到同一個地方。
