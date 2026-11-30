@@ -50,3 +50,5 @@ One Animation (「示意動畫」), `<GatewayAnimation />`, built like `<Central
 - Storyboard proposed to the Owner on 2026-12-01 in chat (calls flowing into the Gateway, a spend counter per team, an unauthorised model turned back, an agent's budget running out); the Owner chose 「圖加動畫」.
 
 ## Comments
+
+- Built in ticket 01. From review and the screenshots: the scene carries a title, 「每一次呼叫都經過 Gateway」; each bar reads 「<部門> 預算」 so a Reader knows it is spend against a budget; a call is booked when it reaches the Gateway, the place that books it, rather than when it reaches the model; 行銷部's refused call leaves at 3.5 seconds, between two of its ordinary calls, so it doesn't run on top of one.

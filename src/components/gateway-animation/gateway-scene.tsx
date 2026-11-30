@@ -22,7 +22,7 @@ export const GATEWAY_SECONDS = 14;
 const FIRST_CALL = 0.8;
 const LAST_CALL = 11.6;
 /** When 行銷部 asks for the model it may not use. */
-const DENIED_CALL = 3.2;
+const DENIED_CALL = 3.5;
 /** When 客服 Agent starts calling in a loop, and how often it calls then. */
 const LOOP_START = 6;
 const LOOP_EVERY = 0.22;
@@ -39,6 +39,7 @@ const MARKETING = { name: "行銷部", box: team(0), colour: BLUE };
 const AGENT = { name: "客服 Agent", box: team(1), colour: GREEN };
 const ENGINEERS = { name: "工程師", box: team(2), colour: WOOD };
 type Team = typeof MARKETING;
+const TEAMS: Team[] = [MARKETING, AGENT, ENGINEERS];
 
 /** Where a team's calls enter the Gateway: its left edge, level with the team. */
 const gatewayIn = ({ box }: Team): Point => ({ x: GATEWAY.x, y: inPort(box).y });
@@ -81,7 +82,7 @@ const TRIPS: Trip[] = [
 ];
 
 /** How many of `calls` the Gateway has booked by `now`. */
-const booked = (calls: number[], now: number) => calls.filter((start) => atGateway(start) <= now).length;
+const countBooked = (calls: number[], now: number) => calls.filter((start) => atGateway(start) <= now).length;
 
 const BAR_Y = 306;
 const BAR_WIDTH = 140;
@@ -116,13 +117,13 @@ export function GatewayScene() {
         <text x={250} y={30} textAnchor="middle" fontSize={20} fontWeight={600} fill={INK}>
           每一次呼叫都經過 Gateway
         </text>
-        {[MARKETING, AGENT, ENGINEERS].map((who) => (
+        {TEAMS.map((who) => (
           <Wire key={who.name} from={outPort(who.box)} to={gatewayIn(who)} />
         ))}
         <Wire from={gatewayOut(GENERAL)} to={inPort(GENERAL)} />
         <Wire from={gatewayOut(PREMIUM)} to={inPort(PREMIUM)} />
         <Trips trips={TRIPS} now={now} />
-        {[MARKETING, AGENT, ENGINEERS].map((who) => (
+        {TEAMS.map((who) => (
           <Box key={who.name} {...who.box} label={who.name} colour={who.colour} />
         ))}
         <Box {...GATEWAY} label="AI Gateway" detail="記帳・權限" />
@@ -143,19 +144,19 @@ export function GatewayScene() {
         <SpendBar
           x={14}
           label={MARKETING.name}
-          share={booked(MARKETING_CALLS, now) * CALL_SHARE}
+          share={countBooked(MARKETING_CALLS, now) * CALL_SHARE}
           colour={MARKETING.colour}
         />
         <SpendBar
           x={180}
           label={AGENT.name}
-          share={booked(AGENT_BOOKED, now) / AGENT_BUDGET_CALLS}
+          share={countBooked(AGENT_BOOKED, now) / AGENT_BUDGET_CALLS}
           colour={spent ? WARN : AGENT.colour}
         />
         <SpendBar
           x={346}
           label={ENGINEERS.name}
-          share={booked(ENGINEER_CALLS, now) * CALL_SHARE}
+          share={countBooked(ENGINEER_CALLS, now) * CALL_SHARE}
           colour={ENGINEERS.colour}
         />
       </g>
