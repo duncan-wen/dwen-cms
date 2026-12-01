@@ -51,7 +51,7 @@ export function Box({ x, y, width, height, label, detail, colour = INK, down = f
   const ink = down ? SOFT : colour;
   const centre = { x: x + width / 2, y: y + height / 2 };
   return (
-    <g>
+    <g data-box>
       <rect
         x={x}
         y={y}
