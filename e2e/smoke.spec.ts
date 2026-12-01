@@ -306,6 +306,28 @@ for (const { name, caption, steps } of [
       await expect(animation(page)).toHaveAttribute("data-playback", "still");
       await expect(animation(page).getByRole("button", { name: "重播" })).toHaveCount(0);
     });
+
+    test("fits every box's words inside the box", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(post);
+      await page.evaluate(() => document.fonts.ready);
+
+      const spills = await animation(page)
+        .locator("[data-box]")
+        .evaluateAll((boxes) =>
+          boxes.flatMap((box) => {
+            const frame = box.querySelector("rect")!.getBBox();
+            return [...box.querySelectorAll("text")]
+              .filter((text) => {
+                const words = text.getBBox();
+                return words.x < frame.x || words.x + words.width > frame.x + frame.width;
+              })
+              .map((text) => text.textContent);
+          }),
+        );
+
+      expect(spills).toEqual([]);
+    });
   });
 }
 
