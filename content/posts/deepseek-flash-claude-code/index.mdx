@@ -3,6 +3,7 @@ title: 同一個 bug，兩個 AI 改出一樣的程式：DeepSeek 便宜 30 倍�
 description: DeepSeek 新版在第三方評測裡跟 Claude Sonnet 5.5 同分，價格卻只要零頭。我讓 Claude Code 換上 DeepSeek，和原本的 Claude 各修一次同一間會賣超的小店：兩邊改出幾乎一模一樣的程式，DeepSeek 快 2.5 倍、便宜約 30 倍，差別在 Claude 最後多說的那一段話。
 date: 2026-12-21
 tags: [llm, claude-code]
+cover: cover.jpg
 promo:
   template: contour
   titleLines: [同一個 bug，兩個 AI 改出一樣的程式：, DeepSeek 便宜 30 倍，, Claude 多想了一步]
@@ -49,7 +50,7 @@ export CLAUDE_CODE_SUBAGENT_MODEL=deepseek-flash
 export CLAUDE_CODE_EFFORT_LEVEL=max
 ```
 
-設好之後照常打 `claude`，畫面一模一樣，只是回答你的已經是 DeepSeek。另一邊的對照組，就是沒設這些變數、指定用 Claude Sonnet 5.5 的 Claude Code。
+設好之後照常打 `claude`，用法不變，只是回答你的已經是 DeepSeek。另一邊的對照組，就是沒設這些變數、指定用 Claude Sonnet 5.5 的 Claude Code。
 
 <Callout title="不設模型名稱也會被換掉">
 
@@ -149,9 +150,10 @@ Claude 的回報多了兩樣東西。
 
 ## 這次沒測到的
 
-這只是一個下午的小實驗，有幾件事要說在前面：
+這只是一個小實驗，有幾件事要說在前面：
 
 - **只跑了一次。** 每個模型各跑一次，換一次跑，時間和用字一定會不一樣。DeepSeek 這次沒提到的事，下次也許會提。
+- **思考強度不一樣。** DeepSeek 照官方建議開到最高（上面設定的最後一行），Claude 用的是預設值，所以這不是條件完全相同的比賽。
 - **題目很小。** 兩個 bug、一個檔案，任何一個像樣的模型都該修得好。Requesty 的評測也顯示，DeepSeek 新舊兩版在簡單和中等難度的任務上幾乎一樣，差距出在最難的那幾級。
 - **我比的是 Sonnet，不是 Opus。** Claude 最強的 Opus 5.5 在 Requesty 的榜上還是第 1 名，每題成本 1.01 美元。
 
