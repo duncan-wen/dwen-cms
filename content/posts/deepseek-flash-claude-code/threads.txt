@@ -1,0 +1,9 @@
+同一個 bug，兩個 AI 改出一樣的程式：DeepSeek 便宜 30 倍，Claude 多想了一步。
+
+我讓 Claude Code 換上 DeepSeek，跟原本的 Claude 各修一次會賣超的小店。兩邊都修對了，DeepSeek 13 秒、不到 1 美分，Claude 33 秒、0.115 美元。
+
+這篇寫怎麼換、費用怎麼算，還有 Claude 交差時多說的那段話。
+
+便宜的大腦夠修 bug，多想的那一步，是看見沒人問的問題。
+
+#AI
