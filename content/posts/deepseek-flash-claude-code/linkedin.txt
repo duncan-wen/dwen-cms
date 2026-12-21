@@ -1,3 +1,5 @@
+posted: https://www.linkedin.com/feed/update/urn:li:share:7540809753279610882/
+
 同一個 bug，兩個 AI 改出一樣的程式：DeepSeek 便宜 30 倍，Claude 多想了一步。
 
 DeepSeek 新版在第三方評測裡跟 Claude Sonnet 5.5 同分，每解一題卻便宜 4 倍多。我讓 Claude Code 換上 DeepSeek，和原本的 Claude 各修一次同一間會「賣超」的 Go 小店：
