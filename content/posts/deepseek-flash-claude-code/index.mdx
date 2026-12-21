@@ -1,0 +1,162 @@
+---
+title: 同一個 bug，兩個 AI 改出一樣的程式：DeepSeek 便宜 30 倍，Claude 多想了一步
+description: DeepSeek 新版在第三方評測裡跟 Claude Sonnet 5.5 同分，價格卻只要零頭。我讓 Claude Code 換上 DeepSeek，和原本的 Claude 各修一次同一間會賣超的小店：兩邊改出幾乎一模一樣的程式，DeepSeek 快 2.5 倍、便宜約 30 倍，差別在 Claude 最後多說的那一段話。
+date: 2026-12-21
+tags: [llm, claude-code]
+promo:
+  template: contour
+  titleLines: [同一個 bug，兩個 AI 改出一樣的程式：, DeepSeek 便宜 30 倍，, Claude 多想了一步]
+  points: [換上 DeepSeek：13 秒修好，不到 1 美分, 程式一樣，差在交差時多說的那段話]
+---
+
+同一間會「賣超」的網路小店，同一段請求，交給兩個 AI 修：DeepSeek 花了 13 秒、不到 1 美分；Claude Sonnet 5.5 花了 33 秒、0.115 美元。兩邊都修對了，改出來的程式碼幾乎一行一行對得起來……真正的差別，藏在 Claude 交差時多寫的那一段話裡。
+
+會做這個實驗，是因為 DeepSeek 12 月 14 日推出的新版 V4.1 Flash 1214，在一份第三方評測裡跟 Claude Sonnet 5.5 打成平手，價格卻只有零頭。更有意思的是，DeepSeek 官方公布的寫程式分數，本來就是把模型裝進 Claude Code 測出來的。既然如此，我就直接讓自己每天在用的 Claude Code 換一顆大腦，看看實際用起來差多少。
+
+## 第三方評測：同分，每題便宜 4 倍多
+
+這份評測來自 Requesty，一家幫人轉接各家模型的服務商：[New DeepSeek Flash beats Sonnet 5.5 and GPT-6 Astra on our coding benchmark](https://www.requesty.ai/blog/deepseek-v4-1-flash-1214-coding-benchmark)。他們從自己 Go 後端的真實修改裡挑了 129 個任務，讓每個模型拿到改之前的程式和一段需求描述，用看不到的測試評分，全部測試都過才算解出來。
+
+結果是這樣：
+
+- DeepSeek V4.1 Flash 1214 解出 87.6%，跟 Claude Sonnet 5.5、GPT-6 Astra 並列第 4，第 1 名是 Claude Opus 5.5 的 92.2%。
+- 每解出一題，DeepSeek 花 0.13 美元，Sonnet 5.5 花 0.59 美元，貴了 4 倍多。
+- 跟兩個月前的上一版比，DeepSeek 多解了 15 個百分點，進步幾乎都在最難的那幾級任務。
+
+Requesty 自己也提醒，每個模型只跑了一次。所以我想看的不是誰分數高，而是一件更日常的事：**我平常丟給 Claude Code 的那種小 bug，換成 DeepSeek 會不會一樣修得好？**
+
+## 讓 Claude Code 換一顆大腦
+
+[DeepSeek 的更新日誌](https://api-docs.deepseek.com/zh-cn/updates/)寫明，這版的寫程式分數是「通過 Claude Code 框架測試得到」。換句話說，Claude Code 這個工具本身只是手跟腳：讀檔、改檔、跑指令都是它在做，背後負責想的大腦，可以換成別家的模型。
+
+```mermaid
+flowchart TD
+  cc[Claude Code 讀檔改檔] --> env{環境變數指向誰}
+  env -->|預設| claude[Claude]
+  env -->|改設定| ds[DeepSeek]
+```
+
+DeepSeek 提供一個跟 Anthropic 格式相容的網址，[官方的接入說明](https://api-docs.deepseek.com/zh-cn/quick_start/agent_integrations/claude_code/)只要設幾個環境變數。我照著設，金鑰換成自己的：
+
+```bash
+export ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+export ANTHROPIC_AUTH_TOKEN=<你的 DeepSeek API Key>
+export ANTHROPIC_MODEL='deepseek-flash[1m]'
+export ANTHROPIC_DEFAULT_OPUS_MODEL='deepseek-flash[1m]'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='deepseek-flash[1m]'
+export ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek-flash
+export CLAUDE_CODE_SUBAGENT_MODEL=deepseek-flash
+export CLAUDE_CODE_EFFORT_LEVEL=max
+```
+
+設好之後照常打 `claude`，畫面一模一樣，只是回答你的已經是 DeepSeek。另一邊的對照組，就是沒設這些變數、指定用 Claude Sonnet 5.5 的 Claude Code。
+
+<Callout title="不設模型名稱也會被換掉">
+
+DeepSeek 的相容網址收到 `claude-sonnet`、`claude-haiku` 開頭的模型名，會自動換成 deepseek-flash；收到 `claude-opus` 開頭的，會換成比較貴的 V4 Pro，也照 V4 Pro 計價。所以上面把 Opus 也指到 deepseek-flash，免得不小心用到貴的那一個。
+
+</Callout>
+
+## 題目：一間會賣超的小店
+
+題目我沿用[之前寫高併發那篇](/posts/go-high-concurrency-distributed)的情境：一間庫存 100 件的網路小店，用 Go 寫，有「買」和「退貨」兩個功能。我在裡面埋了兩個 bug：
+
+```go
+// Buy 讓 user 買一件。
+func (s *Shop) Buy(user string) error {
+	if s.stock <= 0 {
+		return ErrSoldOut
+	}
+	s.stock--
+	s.bought[user]++
+	return nil
+}
+
+// Refund 讓 user 退一件，庫存加回去。
+func (s *Shop) Refund(user string) error {
+	s.stock++
+	if s.bought[user] > 0 {
+		s.bought[user]--
+	}
+	return nil
+}
+```
+
+1. **買沒有上鎖。** 很多人同時搶購時，好幾個請求可能同時看到「還有庫存」，一起扣下去，就賣超了。
+2. **退貨不看紀錄。** 沒買過的人按退貨，庫存照樣加 1，還回報成功。
+
+專案裡原本附了一個測試，只測一個人一個人慢慢買，所以修之前它是通過的。兩邊拿到的是同一段話，就像客人回報問題那樣，沒有提示 bug 在哪：
+
+> 這是一間網路小店的 Go 程式，庫存 100 件。昨天搶購活動結束後對帳，發現兩個問題：1. 庫存只有 100 件，系統卻記錄賣出了 100 多件。2. 有人根本沒買過，按了退貨，庫存反而變多了。請找出原因並修好，修完要跑測試確認。
+
+它們修完之後，我再放進一份它們沒看過的測試來評分：1,000 個人同時搶 100 件，重複 20 輪，一件都不能多賣；沒買過的人退貨要被拒絕；邊買邊退，庫存加賣出要剛好等於原本的數量。全部開著 Go 的 data race 偵測跑。
+
+## 結果：都修對了，速度和價錢差很多
+
+| | DeepSeek V4.1 Flash 1214 | Claude Sonnet 5.5 |
+| --- | --- | --- |
+| 隱藏測試 | 全部通過 | 全部通過 |
+| 花的時間 | 13 秒 | 33 秒 |
+| 來回次數 | 12 次 | 12 次 |
+| 費用 | 約 0.004 美元 | 0.115 美元 |
+
+DeepSeek 快了 2.5 倍，費用大約是 Claude 的 30 分之 1。
+
+費用要多說兩句：
+
+- **DeepSeek 的費用是我自己算的。** Claude Code 跑完會顯示一個花費，DeepSeek 那邊顯示 0.17 美元，但那是它拿自己認得的價格去估的，對 DeepSeek 不準。我用這次回報的 token 數，照 [DeepSeek 的價目表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing)重算：沒命中快取的輸入 15,197 個、命中快取的 76,416 個、輸出 2,424 個，合計約 0.004 美元。
+- **DeepSeek 分尖峰和離峰。** 我跑的時候是北京時間晚上 11 點多，算離峰價；平日的尖峰時段貴一倍，也就是約 0.008 美元，那樣算起來是便宜 15 倍左右。
+- **Claude 的 0.115 美元是 API 的牌價。** 我平常用的是 Claude 的訂閱方案，不是照 token 付錢，這個數字代表「如果照 API 計價」會花多少。
+
+## 改出來的程式，幾乎一模一樣
+
+打開兩邊改的程式碼對照，幾乎是同一個人寫的：都在小店裡加了一把 `sync.Mutex`，買、退、查庫存、查賣出都先上鎖；退貨都改成先檢查購買紀錄，沒有就回 `ErrNotBought`，有才扣紀錄、加庫存。DeepSeek 改的退貨長這樣，Claude 的版本只差在註解多寫了半句：
+
+```go
+// Refund 讓 user 退一件，庫存加回去。
+func (s *Shop) Refund(user string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.bought[user] <= 0 {
+		return ErrNotBought
+	}
+	s.bought[user]--
+	s.stock++
+	return nil
+}
+```
+
+兩邊也都自己補了 3 個測試，涵蓋沒買過退貨、重複退貨、大量同時搶購，並用 data race 偵測跑過。修 bug 這件事本身，看不出誰比較強。
+
+## 差別在交差時的那段話
+
+DeepSeek 的回報很標準：說明兩個原因、怎麼修、補了哪些測試，乾淨俐落。
+
+Claude 的回報多了兩樣東西。
+
+第一，**它把兩個 bug 連起來看了。** 它指出，賣超不只是同時搶購造成的：沒買過的人每退一次貨，就多出一件「假庫存」，這件假庫存可以再被賣出去，所以就算完全沒有人同時下單，帳上也會賣超過 100 件。它接著說，昨天的賣超是哪一個原因造成、各佔多少，光看程式碼判斷不出來，要去翻退貨的請求紀錄；而已經出錯的訂單，這次的修改不會幫你更正。
+
+第二，**它列了這次沒動、但下次活動前該處理的事：**
+
+- 買和退貨只靠網址上的使用者名稱認人，任何人都能替別人下單或退貨；
+- 兩個功能都接受直接打開網址，瀏覽器預先載入連結就可能觸發；
+- 庫存只存在記憶體裡，程式一重開就回到 100 件；
+- 這把鎖只管得到一台伺服器，開到好幾台就要改由資料庫控管庫存。
+
+最後一點，正是[高併發那篇](/posts/go-high-concurrency-distributed)花了大半篇幅才講清楚的事：同一個程式開 3 台，各自的鎖各管各的，100 件商品就賣出了 300 件。
+
+這兩樣東西都不在題目要求裡，評分的測試也測不到。但如果我是那間店的老闆，「昨天的錯帳要怎麼查」「下次活動前還有哪裡會出事」，可能比 bug 修好了更重要。
+
+## 這次沒測到的
+
+這只是一個下午的小實驗，有幾件事要說在前面：
+
+- **只跑了一次。** 每個模型各跑一次，換一次跑，時間和用字一定會不一樣。DeepSeek 這次沒提到的事，下次也許會提。
+- **題目很小。** 兩個 bug、一個檔案，任何一個像樣的模型都該修得好。Requesty 的評測也顯示，DeepSeek 新舊兩版在簡單和中等難度的任務上幾乎一樣，差距出在最難的那幾級。
+- **我比的是 Sonnet，不是 Opus。** Claude 最強的 Opus 5.5 在 Requesty 的榜上還是第 1 名，每題成本 1.01 美元。
+
+## 便宜的大腦，夠不夠用？
+
+這次的答案是：修一個講得清楚的 bug，DeepSeek 完全夠用，又快又便宜，便宜到可以放心讓它多跑幾次。但「把題目做對」和「把事情想完整」是兩回事，Claude 多想的那一步，是把老闆沒問的問題也一起看見。
+
+如果你也在用 Claude Code，可以挑一件手邊的小事試試：設好上面那幾個環境變數，讓 DeepSeek 修一次，再拿掉變數讓 Claude 修一次，把兩邊交差時寫的那段話並排看。修好 bug 之外，誰還提醒了你沒想到的事？
