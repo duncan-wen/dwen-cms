@@ -1,3 +1,5 @@
+posted: https://www.threads.com/@aibbm.duncan/post/DhqjsdBE5LB
+
 我說「鹽酥雞」，AI 寫成「嚴肅機」。改說「鹹酥雞」，它寫成「閒書機」。
 
 可是這個 AI 只有 35 MB，直接在瀏覽器裡跑，模型載入後斷網也能用，錄音不用傳給任何人。中英夾雜的開會用語它全對，台語則是一竅不通。

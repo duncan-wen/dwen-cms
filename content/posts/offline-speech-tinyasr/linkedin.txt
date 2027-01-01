@@ -1,3 +1,5 @@
+posted: https://www.linkedin.com/feed/update/urn:li:share:7544847572465762304/
+
 我說「鹽酥雞」，AI 寫成「嚴肅機」。我改說「鹹酥雞」，它寫成「閒書機」。
 
 但這個 AI 只有 35 MB 左右，直接在我的瀏覽器裡跑，錄音不用傳給任何人。它是 Telegram 開源的語音辨識 TinyASR，我用平常會講的話考了它一輪：
